@@ -1723,6 +1723,11 @@ class Project(DbObject, Updateable, Deletable):
         Returns:
             None if successful, or a raised error on failure
 
+        Raises:
+            ResourceNotFoundError: If the task queue or the project does
+                not exist.
+            LabelboxError: If the data rows could not be moved.
+
         """
 
         if not isinstance(data_row_ids, get_args(DataRowIdentifiers)):
@@ -1747,19 +1752,32 @@ class Project(DbObject, Updateable, Deletable):
             % method
         )
 
-        task_id = self.client.execute(
-            query_str,
-            {
-                "projectId": self.uid,
-                "queueId": task_queue_id,
-                "dataRowIdentifiers": {
-                    "ids": [id for id in data_row_ids],
-                    "idType": data_row_ids.id_type,
+        try:
+            result = self.client.execute(
+                query_str,
+                {
+                    "projectId": self.uid,
+                    "queueId": task_queue_id,
+                    "dataRowIdentifiers": {
+                        "ids": [id for id in data_row_ids],
+                        "idType": data_row_ids.id_type,
+                    },
                 },
-            },
-            timeout=180.0,
-            experimental=True,
-        )["project"][method]["taskId"]
+                timeout=180.0,
+                experimental=True,
+                raise_return_resource_not_found=True,
+            )
+        except ResourceNotFoundError as e:
+            missing = (
+                f"project {self.uid!r}"
+                if task_queue_id is None
+                else f"task queue {task_queue_id!r} or project {self.uid!r}"
+            )
+            raise ResourceNotFoundError(
+                message=f"Data rows were not moved: {missing} was not found "
+                f"({e.message})"
+            ) from e
+        task_id = result["project"][method]["taskId"]
 
         task = self._wait_for_task(task_id)
         if task.status != "COMPLETE":
