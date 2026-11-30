@@ -1,4 +1,8 @@
 import time
+
+import pytest
+from lbox.exceptions import ResourceNotFoundError
+
 from labelbox import Project
 from labelbox.schema.identifiables import GlobalKeys, UniqueIds
 
@@ -88,3 +92,8 @@ def test_move_to_task(configured_batch_project_with_label):
         UniqueIds([data_row.uid]), review_queue.uid
     )
     _validate_moved(project, "MANUAL_REVIEW_QUEUE", 1)
+
+
+def test_move_to_task_invalid_queue_id(project: Project):
+    with pytest.raises(ResourceNotFoundError, match="invalid-id"):
+        project.move_data_rows_to_task_queue(UniqueIds(["", ""]), "invalid-id")
