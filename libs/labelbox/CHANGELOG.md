@@ -1,11 +1,14 @@
 # Changelog
-# Version 7.18.0 (2026-11-20)
+# Version 7.18.0 (2026-11-30)
 ## Added
 * `Batch.remove_queued_data_rows()` takes an optional `data_row_ids` argument that removes only those unlabeled data rows from the batch and the project, instead of every unlabeled row in the batch. They stay in Catalog and in other projects. If any of them is labeled or not in the batch, nothing is removed and `OperationNotAllowedException` names those rows. Up to 10,000 ids per call; an empty list raises `ValueError` rather than removing everything. Calling it without `data_row_ids` is unchanged ([#2101](https://github.com/Labelbox/labelbox-python/pull/2101))
 * Add `LabelVersion.created_by_email`, the email of the user who made the version, so you no longer have to map `created_by_id` through `organization.users()`. It is `None` when the user can't be read ([#2096](https://github.com/Labelbox/labelbox-python/pull/2096))
 ## Changed
 * `LabelVersion.stage` and `LabelVersionStage` are documented for `SENT_TO_REWORK` versions: `stage` is the step the data row was moved out of, so `None` means it was moved from Done. The rework step it entered is not recorded ([#2094](https://github.com/Labelbox/labelbox-python/pull/2094))
 * The `Project.label_versions()` docs explain that a review decision on a whole data row records one version per label on it ([#2096](https://github.com/Labelbox/labelbox-python/pull/2096))
+## Fixed
+* Reading user groups no longer fails when a group has a member whose stored role is None or Tenant Admin. `UserGroup.get_user_groups()`, `UserGroup.get()`, `UserGroup.list_members()` and the reads at the end of `create()` and `update()` used to raise `ValueError`; they now return the member with its stored role. Building a new `UserGroupMember` with those roles is still refused ([#2100](https://github.com/Labelbox/labelbox-python/pull/2100))
+* `Project.move_data_rows_to_task_queue()` raises `ResourceNotFoundError` naming the task queue and project when either does not exist, instead of a `TypeError` ([#2103](https://github.com/Labelbox/labelbox-python/pull/2103))
 
 # Version 7.17.0 (2026-10-22)
 ## Added
