@@ -404,7 +404,11 @@ class ProjectWorkflow(BaseModel):
         """Validate a workflow and store validation results."""
         return WorkflowValidator.validate(workflow)
 
-    def update_config(self, reposition: bool = True) -> "ProjectWorkflow":
+    def update_config(
+        self,
+        reposition: bool = True,
+        route_data_rows: Optional[Dict[str, Optional[str]]] = None,
+    ) -> "ProjectWorkflow":
         """Update the workflow configuration on the server.
 
         This method automatically validates the workflow before updating to ensure
@@ -412,6 +416,11 @@ class ProjectWorkflow(BaseModel):
 
         Args:
             reposition: Whether to automatically reposition nodes before update
+            route_data_rows: Where the tasks of removed steps go, keyed by the
+                removed node's id. The value is a remaining node's id, or None
+                to move the tasks to Done. The server refuses to remove a step
+                that still holds tasks unless it has a route here, for example
+                ``{removed_review.id: rework.id, removed_step.id: None}``.
 
         Returns:
             ProjectWorkflow: Updated workflow instance
@@ -456,7 +465,10 @@ class ProjectWorkflow(BaseModel):
             input_obj = {
                 "projectId": self.project_id,
                 "config": api_config,
-                "routeDataRows": [],
+                "routeDataRows": [
+                    {"closedQueueId": closed, "redirectToQueueId": target}
+                    for closed, target in (route_data_rows or {}).items()
+                ],
             }
 
             response = self.client.execute(
