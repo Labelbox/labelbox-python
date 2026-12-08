@@ -1,4 +1,8 @@
 # Changelog
+# Version 7.19.0 (2026-12-08)
+## Added
+* `ProjectWorkflow.update_config()` takes an optional `route_data_rows` argument that says where the tasks of removed steps go, keyed by the removed node's id. The value is a remaining node's id, or `None` to move the tasks to Done. The server now refuses a workflow update that removes a step still holding tasks unless that step has a route here. Calling it without `route_data_rows` sends no routes, as before ([#2104](https://github.com/Labelbox/labelbox-python/pull/2104))
+
 # Version 7.18.0 (2026-11-30)
 ## Added
 * `Batch.remove_queued_data_rows()` takes an optional `data_row_ids` argument that removes only those unlabeled data rows from the batch and the project, instead of every unlabeled row in the batch. They stay in Catalog and in other projects. If any of them is labeled or not in the batch, nothing is removed and `OperationNotAllowedException` names those rows. Up to 10,000 ids per call; an empty list raises `ValueError` rather than removing everything. Calling it without `data_row_ids` is unchanged ([#2101](https://github.com/Labelbox/labelbox-python/pull/2101))
