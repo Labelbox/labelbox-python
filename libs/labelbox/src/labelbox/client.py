@@ -2800,8 +2800,9 @@ class Client:
 
         Requires permission to view all performance across the organization,
         including on a restricted API key. Each period shows the recorded
-        project ID, or ``None`` when unknown. A project switch in the same
-        editor starts a new period. If two tabs on different projects keep
+        project ID, or ``None`` when unknown. When project tracking is enabled,
+        switching projects in the same editor starts a new period.
+        With tracking enabled, if two tabs on different projects keep
         reporting the same state, the first tab keeps the time until it has
         been silent for more than 90 seconds.
 
