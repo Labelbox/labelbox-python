@@ -2817,6 +2817,9 @@ class Client:
                 members who also belong to a selected group are included.
             user_group_ids: Up to 25 groups with at most 5,000 members
                 between them. Membership is evaluated for each page.
+                Without organization-wide permission to view user groups
+                for both the caller and any restricted API key, this
+                filter returns no rows and raises no error.
             states: A list of ``ACTIVE``, ``IDLE`` or both (the default).
                 Accepts strings or :class:`labelbox.ActivityState` values.
             page_size: Periods per request, from 1 to 100. Defaults to 100.
@@ -2828,7 +2831,7 @@ class Client:
         Raises:
             ValueError: A filter list is empty.
             InvalidQueryError: The API refused a date range or filter.
-            AuthorizationError: The caller or key lacks permission.
+            AuthorizationError: The caller or key lacks performance permission.
 
         Example:
             >>> for period in client.get_activity_periods(
