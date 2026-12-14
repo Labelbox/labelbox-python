@@ -1,7 +1,7 @@
 """Performance reports.
 
 The numbers behind a project's Performance page and the workspace Monitor,
-and when the organization's members signed in and out, read through the
+sign-in activity and active and idle time in the editor, read through the
 Labelbox REST API (``/api/v1/performance``). The methods on
 :class:`labelbox.Client` and :class:`labelbox.schema.project.Project` that
 return the classes below are thin wrappers over the functions at the bottom
@@ -53,8 +53,8 @@ _TIMEOUT_SECONDS = 120
 # timed out, and not to start a third.
 _RETRY_DEADLINE_SECONDS = 2 * _TIMEOUT_SECONDS
 _DEFAULT_PAGE_SIZE = 50
-# Sign-in activity is paged at most 100 rows at a time, and by default.
-_SIGN_IN_PAGE_SIZE = 100
+# Sign-in activity and editor periods are paged at most 100 rows at a time, and by default.
+_CURSOR_PAGE_SIZE = 100
 
 DateLike = Union[date, datetime, str]
 """A calendar day: a ``date``, a ``datetime`` or a string such as ``"2026-01-31"``."""
@@ -160,6 +160,13 @@ class SignInEventType(str, Enum):
 
     SIGN_IN = "SIGN_IN"
     SIGN_OUT = "SIGN_OUT"
+
+
+class ActivityState(str, Enum):
+    """Whether the editor timer is counting time or paused."""
+
+    ACTIVE = "ACTIVE"
+    IDLE = "IDLE"
 
 
 class PerformanceMetric(_CamelCaseMixin):
@@ -611,6 +618,45 @@ class SignInEvent(_CamelCaseMixin):
     session_started_at: datetime
 
 
+class ActivityPeriod(_CamelCaseMixin):
+    """One member's active or idle stretch in the editor.
+
+    Attributes:
+        period_id (str): The period's ID.
+        user_id (str): The member's ID.
+        project_id (Optional[str]): The recorded project ID, even if the
+            project was archived, deleted or is inaccessible to the caller.
+            ``None`` when unknown, including before project tracking began.
+        email (Optional[str]): The member's email, masked when required, or
+            ``None`` if the member is gone or belongs to another organization.
+        member_deleted (bool): Whether the member was deactivated, removed
+            or moved to another organization.
+        state (str): ``ACTIVE`` while the timer counts, ``IDLE`` while paused.
+        idle_reason (Optional[str]): Why the timer paused, such as
+            ``INACTIVITY``. ``None`` for active periods.
+        status (str): ``OPEN`` or ``ENDED``.
+        started_at (datetime): Start of the period in UTC.
+        ended_at (Optional[datetime]): End in UTC, or ``None`` while open.
+        end_reason (Optional[str]): Why the period ended, such as
+            ``PROJECT_CHANGED``. ``None`` while open.
+        duration_seconds (Optional[int]): Whole seconds in the full period,
+            or ``None`` while open.
+    """
+
+    period_id: str
+    user_id: str
+    project_id: Optional[str] = None
+    email: Optional[str] = None
+    member_deleted: bool
+    state: str
+    idle_reason: Optional[str] = None
+    status: str
+    started_at: datetime
+    ended_at: Optional[datetime] = None
+    end_reason: Optional[str] = None
+    duration_seconds: Optional[int] = None
+
+
 class PerformanceTableChangedError(LabelboxError):
     """A table changed while its pages were being read.
 
@@ -714,7 +760,7 @@ class PerformanceRows(Generic[Row]):
 
 
 class PerformanceCursorRows(Generic[Row]):
-    """Rows the API pages by cursor: sign-in sessions and sign-in events.
+    """Sign-in sessions, events or activity periods paged by cursor.
 
     Iterating fetches the rows a page at a time, each page from where the
     one before ended, until the API says there are no more. Nothing is
@@ -869,26 +915,22 @@ def _to_status(
     return value.lower()
 
 
-def _to_event_types(
-    types: Optional[Iterable[Union[SignInEventType, str]]],
-) -> Optional[str]:
-    """Event types as one comma-separated parameter.
-
-    ``None`` lists both kinds. An empty list is refused, as the API refuses
-    it, before anything is requested.
-    """
-    if types is None:
+def _to_choices(name: str, choices: Optional[Iterable[str]]) -> Optional[str]:
+    """Serialize an enum or string filter without widening an empty list."""
+    if choices is None:
         return None
-    if isinstance(types, str):
-        types = [types]
+    if isinstance(choices, str):
+        choices = [choices]
     values = [
         str(value.value) if isinstance(value, Enum) else value
-        for value in types
+        for value in choices
     ]
     if not values:
-        raise ValueError(
-            "types is empty. Pass None to list both sign-ins and sign-outs."
-        )
+        if name == "types":
+            raise ValueError(
+                "types is empty. Pass None to list both sign-ins and sign-outs."
+            )
+        raise ValueError("states is empty. Pass None to list both states.")
     return ",".join(values)
 
 
@@ -1260,7 +1302,7 @@ def get_sign_in_sessions(
     user_ids: Optional[Iterable[Any]] = None,
     user_group_ids: Optional[Iterable[Any]] = None,
     status: Optional[Union[SignInSessionStatus, str]] = None,
-    page_size: int = _SIGN_IN_PAGE_SIZE,
+    page_size: int = _CURSOR_PAGE_SIZE,
 ) -> PerformanceCursorRows[SignInSession]:
     fetch_page = _cursor_pages(
         client,
@@ -1282,7 +1324,7 @@ def get_sign_in_events(
     user_group_ids: Optional[Iterable[Any]] = None,
     types: Optional[Iterable[Union[SignInEventType, str]]] = None,
     include_derived: bool = True,
-    page_size: int = _SIGN_IN_PAGE_SIZE,
+    page_size: int = _CURSOR_PAGE_SIZE,
 ) -> SignInEventRows:
     fetch_page = _cursor_pages(
         client,
@@ -1290,9 +1332,30 @@ def get_sign_in_events(
         **_period(start_date, end_date),
         userIds=_to_ids("user_ids", user_ids),
         userGroupIds=_to_ids("user_group_ids", user_group_ids),
-        types=_to_event_types(types),
+        types=_to_choices("types", types),
         # Only sent to leave derived sign-outs out; they are in by default.
         includeDerived=None if include_derived else False,
         perPage=page_size,
     )
     return SignInEventRows(fetch_page)
+
+
+def get_activity_periods(
+    client: "Client",
+    start_date: DateLike,
+    end_date: DateLike,
+    user_ids: Optional[Iterable[Any]] = None,
+    user_group_ids: Optional[Iterable[Any]] = None,
+    states: Optional[Iterable[Union[ActivityState, str]]] = None,
+    page_size: int = _CURSOR_PAGE_SIZE,
+) -> PerformanceCursorRows[ActivityPeriod]:
+    fetch_page = _cursor_pages(
+        client,
+        "/workspace/activity-periods",
+        **_period(start_date, end_date),
+        userIds=_to_ids("user_ids", user_ids),
+        userGroupIds=_to_ids("user_group_ids", user_group_ids),
+        states=_to_choices("states", states),
+        perPage=page_size,
+    )
+    return PerformanceCursorRows(fetch_page, ActivityPeriod)

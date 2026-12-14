@@ -2787,6 +2787,65 @@ class Client:
             page_size=page_size,
         )
 
+    def get_activity_periods(
+        self,
+        start_date: _performance.DateLike,
+        end_date: _performance.DateLike,
+        user_ids: Optional[List[str]] = None,
+        user_group_ids: Optional[List[str]] = None,
+        states: Optional[List[Union[_performance.ActivityState, str]]] = None,
+        page_size: int = 100,
+    ) -> _performance.PerformanceCursorRows[_performance.ActivityPeriod]:
+        """List members' active and idle periods in the editor, oldest first.
+
+        Requires permission to view all performance across the organization,
+        including on a restricted API key. Each period shows the recorded
+        project ID, or ``None`` when unknown. A project switch in the same
+        editor starts a new period. If two tabs on different projects keep
+        reporting the same state, the first tab keeps the time until it has
+        been silent for more than 90 seconds.
+
+        Periods overlapping the requested days are returned in full. Clip
+        them to each UTC day when adding up time. Open periods have no end.
+
+        Args:
+            start_date: First UTC day, inclusive. Pass a date, datetime or
+                YYYY-MM-DD string, as for :meth:`get_sign_in_sessions`.
+            end_date: Last UTC day, inclusive. At most 31 days in all,
+                ending before 9999-12-31.
+            user_ids: Up to 100 members. With both filters, only these
+                members who also belong to a selected group are included.
+            user_group_ids: Up to 25 groups with at most 5,000 members
+                between them. Membership is evaluated for each page.
+            states: A list of ``ACTIVE``, ``IDLE`` or both (the default).
+                Accepts strings or :class:`labelbox.ActivityState` values.
+            page_size: Periods per request, from 1 to 100. Defaults to 100.
+
+        Returns:
+            An iterable of :class:`labelbox.ActivityPeriod` records. Reading
+            it fetches each page as needed. Iterating again starts over.
+
+        Raises:
+            ValueError: A filter list is empty.
+            InvalidQueryError: The API refused a date range or filter.
+            AuthorizationError: The caller or key lacks permission.
+
+        Example:
+            >>> for period in client.get_activity_periods(
+            ...     "2026-12-07", "2026-12-07", states=["ACTIVE"]
+            ... ):
+            ...     print(period.project_id, period.started_at, period.ended_at)
+        """
+        return _performance.get_activity_periods(
+            self,
+            start_date,
+            end_date,
+            user_ids=user_ids,
+            user_group_ids=user_group_ids,
+            states=states,
+            page_size=page_size,
+        )
+
     def get_label_version(
         self, version_id: str, include_annotations: bool = True
     ) -> Optional[_label_version.LabelVersion]:

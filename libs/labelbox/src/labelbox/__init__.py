@@ -124,6 +124,8 @@ from labelbox.schema.user_group_audit import (
     UserGroupAuditEventType,
 )
 from labelbox.schema.performance import (
+    ActivityPeriod,
+    ActivityState,
     PerformanceCursorRows,
     PerformanceDeletedLabels,
     PerformanceInterval,
