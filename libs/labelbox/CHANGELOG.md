@@ -1,7 +1,7 @@
 # Changelog
-# Unreleased
+# Version 7.20.0 (2026-12-15)
 ## Added
-* `Client.get_activity_periods()` lists members' active and idle time in the editor, fetching each page automatically. Each period includes the recorded `project_id`, or `None` when unknown.
+* `Client.get_activity_periods()` lists members' active and idle time in the editor, fetching each page automatically. Each period includes the recorded `project_id`, or `None` when unknown ([#2106](https://github.com/Labelbox/labelbox-python/pull/2106))
 
 # Version 7.19.0 (2026-12-08)
 ## Added
