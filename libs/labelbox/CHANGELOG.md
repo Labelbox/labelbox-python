@@ -1,4 +1,8 @@
 # Changelog
+# Unreleased
+## Added
+* `Client.get_activity_periods()` lists members' active and idle time in the editor, fetching each page automatically. Each period includes the recorded `project_id`, or `None` when unknown.
+
 # Version 7.19.0 (2026-12-08)
 ## Added
 * `ProjectWorkflow.update_config()` takes an optional `route_data_rows` argument that says where the tasks of removed steps go, keyed by the removed node's id. The value is a remaining node's id, or `None` to move the tasks to Done. The server now refuses a workflow update that removes a step still holding tasks unless that step has a route here. Calling it without `route_data_rows` sends no routes, as before ([#2104](https://github.com/Labelbox/labelbox-python/pull/2104))

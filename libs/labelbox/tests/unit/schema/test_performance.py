@@ -18,6 +18,8 @@ from lbox.exceptions import (
 )
 
 from labelbox import (
+    ActivityPeriod,
+    ActivityState,
     Client,
     PerformanceCursorRows,
     PerformanceDeletedLabels,
@@ -2356,3 +2358,114 @@ class TestSignInFilters:
         message = str(raised.value)
         assert "endDate must be within 31 days of startDate" in message
         assert "types must be one or both of SIGN_IN, SIGN_OUT" in message
+
+
+class TestActivityPeriods:
+    PERIOD = {
+        "periodId": "period-1",
+        "userId": "user-1",
+        "projectId": "project-1",
+        "email": None,
+        "memberDeleted": False,
+        "state": "ACTIVE",
+        "idleReason": None,
+        "status": "ENDED",
+        "startedAt": "2026-12-06T23:59:30.000Z",
+        "endedAt": "2026-12-07T00:00:30.000Z",
+        "endReason": "PROJECT_CHANGED",
+        "durationSeconds": 60,
+    }
+
+    def test_reads_all_pages_in_order_with_the_same_filters(self, client):
+        idle = dict(
+            self.PERIOD,
+            periodId="period-2",
+            projectId="project-2",
+            state="IDLE",
+            idleReason="INACTIVITY",
+            status="OPEN",
+            startedAt=self.PERIOD["endedAt"],
+            endedAt=None,
+            endReason=None,
+            durationSeconds=None,
+        )
+        client.connection.get.side_effect = [
+            response({"data": [self.PERIOD], "nextCursor": "opaque+/="}),
+            response({"data": [idle], "nextCursor": None}),
+        ]
+        rows = client.get_activity_periods(
+            date(2026, 12, 7),
+            "2026-12-07",
+            user_ids=["user-1", "user-2"],
+            user_group_ids=["group-1"],
+            states=[ActivityState.ACTIVE, "IDLE"],
+            page_size=1,
+        )
+        assert isinstance(rows, PerformanceCursorRows)
+        client.connection.get.assert_not_called()
+        first, second = rows
+        assert isinstance(first, ActivityPeriod)
+        assert first.project_id == "project-1"
+        assert first.started_at == datetime(
+            2026, 12, 6, 23, 59, 30, tzinfo=timezone.utc
+        )
+        assert first.end_reason == "PROJECT_CHANGED"
+        assert first.duration_seconds == 60
+        assert first.ended_at == second.started_at
+        assert second.project_id == "project-2"
+        assert second.state == "IDLE"
+        assert second.idle_reason == "INACTIVITY"
+        assert second.ended_at is second.duration_seconds is None
+        params = {
+            "startDate": "2026-12-07",
+            "endDate": "2026-12-07",
+            "userIds": "user-1,user-2",
+            "userGroupIds": "group-1",
+            "states": "ACTIVE,IDLE",
+            "perPage": "1",
+        }
+        url = BASE + "/workspace/activity-periods"
+        assert sent(client, 0) == (url, params)
+        assert sent(client, 1) == (url, dict(params, cursor="opaque+/="))
+        assert client.connection.get.call_count == 2
+
+    def test_unknown_and_pre_tracking_projects(self, client):
+        legacy = dict(self.PERIOD)
+        del legacy["projectId"]
+        client.connection.get.return_value = response(
+            {"data": [legacy, dict(self.PERIOD, projectId=None)]}
+        )
+        rows = client.get_activity_periods("2026-12-01", "2026-12-31")
+        assert [r.project_id for r in rows] == [None, None]
+        assert sent(client)[1] == {
+            "startDate": "2026-12-01",
+            "endDate": "2026-12-31",
+            "perPage": "100",
+        }
+        client.connection.get.return_value = response({"data": []})
+        assert list(rows) == []
+
+    @pytest.mark.parametrize("name", ["states", "user_ids", "user_group_ids"])
+    def test_empty_filters_never_widen_the_request(self, client, name):
+        with pytest.raises(ValueError, match=f"{name} is empty"):
+            client.get_activity_periods(
+                "2026-12-07", "2026-12-07", **{name: []}
+            )
+        client.connection.get.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "status, message, error",
+        [
+            (401, "Authentication required", AuthenticationError),
+            (403, "Missing permission", AuthorizationError),
+            (403, "API key lacks permission", AuthorizationError),
+            (400, "Period exceeds 31 days", InvalidQueryError),
+            (400, "Invalid states", InvalidQueryError),
+        ],
+    )
+    def test_preserves_api_errors(self, client, status, message, error):
+        client.connection.get.return_value = response(
+            {"message": message}, status=status
+        )
+        with pytest.raises(error, match=message):
+            list(client.get_activity_periods("2026-12-01", "2027-01-01"))
