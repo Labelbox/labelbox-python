@@ -35,7 +35,6 @@ from labelbox.schema.project_sync import (
     SubmittedBy,
 )
 from labelbox.schema.export_task import (
-    BufferedJsonConverterOutput,
     ExportTask,
     BufferedJsonConverterOutput,
     StreamType,
@@ -83,35 +82,15 @@ from labelbox.schema.tool_building.step_reasoning_tool import StepReasoningTool
 from labelbox.schema.tool_building.prompt_issue_tool import PromptIssueTool
 from labelbox.schema.tool_building.relationship_tool import RelationshipTool
 from labelbox.schema.role import Role, ProjectRole, UserGroupRole
-from labelbox.schema.invite import (
-    Invite,
-    InviteLimit,
-    InviteMemberStatus,
-    InviteResult,
-)
-from labelbox.schema.data_row_metadata import (
-    DataRowMetadataOntology,
-    DataRowMetadataField,
-    DataRowMetadata,
-    DeleteDataRowMetadata,
-)
-from labelbox.schema.model_run import ModelRun, DataSplit
-from labelbox.schema.benchmark import Benchmark
-from labelbox.schema.iam_integration import IAMIntegration
 from labelbox.schema.resource_tag import ResourceTag
 from labelbox.schema.project_model_config import ProjectModelConfig
 from labelbox.schema.project_resource_tag import ProjectResourceTag
-from labelbox.schema.media_type import MediaType
 from labelbox.schema.slice import Slice, CatalogSlice, ModelSlice
 from labelbox.schema.task_assignment_status import TaskAssignmentStatus
 from labelbox.schema.task_queue import TaskQueue
-from labelbox.schema.label_score import LabelScore
-from labelbox.schema.identifiables import UniqueIds, GlobalKeys, DataRowIds
-from labelbox.schema.identifiable import UniqueId, GlobalKey
 from labelbox.schema.ontology_kind import OntologyKind
 from labelbox.schema.organization import Organization
 from labelbox.schema.project import Project
-from labelbox.schema.project_model_config import ProjectModelConfig
 from labelbox.schema.label_version import (
     LabelVersion,
     LabelVersionAction,
@@ -152,13 +131,8 @@ from labelbox.schema.project_overview import (
     ProjectOverview,
     ProjectOverviewDetailed,
 )
-from labelbox.schema.project_resource_tag import ProjectResourceTag
-from labelbox.schema.resource_tag import ResourceTag
 from labelbox.schema.review import Review
-from labelbox.schema.role import ProjectRole, Role
-from labelbox.schema.slice import CatalogSlice, ModelSlice, Slice
 from labelbox.schema.task import Task
-from labelbox.schema.task_queue import TaskQueue
 from labelbox.schema.user import User
 from labelbox.schema.webhook import Webhook
 from labelbox.schema.tool_building.classification import (
